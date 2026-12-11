@@ -70,7 +70,14 @@ function midnight(y: number, m: number, d: number, tz: string): number {
   const guess = Date.UTC(y, m - 1, d);
   const first = guess - zoneOffset(guess, tz);
   const second = guess - zoneOffset(first, tz);
-  if (second + zoneOffset(second, tz) === guess) return second;
+  const atMidnight = zoneOffset(second, tz);
+  if (second + atMidnight === guess) {
+    // A rollback through midnight can give two exact matches. Use the first one for a day boundary.
+    const before = zoneOffset(second - 24 * 3600_000, tz);
+    const earlier = guess - before;
+    if (earlier < second && earlier + zoneOffset(earlier, tz) === guess) return earlier;
+    return second;
+  }
 
   // A forward clock change can skip midnight. The two offsets then give instants on either side
   // of the gap. Find the first instant with a wall clock on or after the requested day.
