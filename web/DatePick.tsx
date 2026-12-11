@@ -20,6 +20,7 @@ export function DatePick({ value, onChange, ariaLabel = "Date", placeholder = "S
   const box = useRef<HTMLSpanElement>(null);
   const uid = useId();
   const grid = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!open) return;
     const away = (e: MouseEvent) => !box.current?.contains(e.target as Node) && setOpen(false);
@@ -58,8 +59,13 @@ export function DatePick({ value, onChange, ariaLabel = "Date", placeholder = "S
     place();
     setOpen(true);
   };
-  const pick = (d: Date | null) => {
+  // Keyboard dismissal or a choice returns to the trigger; outside clicks keep their own focus.
+  const dismiss = () => {
     setOpen(false);
+    trigger.current?.focus();
+  };
+  const pick = (d: Date | null) => {
+    dismiss();
     const v = d ? dayKey(d) : "";
     if (v !== value) onChange(v);
   };
@@ -83,7 +89,6 @@ export function DatePick({ value, onChange, ariaLabel = "Date", placeholder = "S
       PageDown: () => shiftMonth(1),
       Enter: () => pick(hi),
       " ": () => pick(hi),
-      Escape: () => setOpen(false),
     };
     if (k[e.key]) {
       e.preventDefault();
@@ -100,7 +105,7 @@ export function DatePick({ value, onChange, ariaLabel = "Date", placeholder = "S
   return (
     <span ref={box} className={`select date-pick ${open ? "open" : ""} ${className}`}>
       {/* design-lint: allow Select's own trigger (the same .select-btn as Select in web/ui.tsx), opening a calendar */}
-      <button type="button" className="select-btn" aria-haspopup="dialog" aria-expanded={open} aria-labelledby={`${uid}n ${uid}v`} onClick={() => (open ? setOpen(false) : show())} onKeyDown={(e) => !open && e.key === "ArrowDown" && (e.preventDefault(), show())}>
+      <button ref={trigger} type="button" className="select-btn" aria-haspopup="dialog" aria-expanded={open} aria-labelledby={`${uid}n ${uid}v`} onClick={() => (open ? setOpen(false) : show())} onKeyDown={(e) => !open && e.key === "ArrowDown" && (e.preventDefault(), show())}>
         <I.calendar />
         <span id={`${uid}n`} hidden>
           {tr(ariaLabel)}
@@ -108,7 +113,12 @@ export function DatePick({ value, onChange, ariaLabel = "Date", placeholder = "S
         <span id={`${uid}v`} className={`select-val ${value ? "" : "ph"}`}>{value ? dayLabel(value) : tr(placeholder)}</span>
       </button>
       {open && (
-        <div className="date-pop" role="dialog" aria-label={tr(ariaLabel)} style={{ left: at.left, top: at.top }}>
+        <div className="date-pop" role="dialog" aria-label={tr(ariaLabel)} onKeyDown={(e) => {
+          if (e.key !== "Escape") return;
+          e.preventDefault();
+          e.stopPropagation();
+          dismiss();
+        }} style={{ left: at.left, top: at.top }}>
           <div className="date-head">
             <IconButton size="sm" className="date-nav" label={tr("Previous month")} onClick={() => shiftMonth(-1)}>
               <span className="flip"><I.chevron /></span>
